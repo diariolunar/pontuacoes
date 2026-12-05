@@ -28,7 +28,11 @@ function arredondarPontos(valor) {
   return Math.round((obterNumero(valor) + Number.EPSILON) * 100) / 100;
 }
 
-export function agruparPontuacoesParaExportacao(registros, membros) {
+export function calcularPontuacoesPorMembro(
+  registros,
+  membros,
+  { incluirSaldoZero = false } = {}
+) {
   const membrosPorIdSeguro = new Map();
   const totaisPorIdSeguro = new Map();
 
@@ -86,8 +90,12 @@ export function agruparPontuacoesParaExportacao(registros, membros) {
         )
       };
     })
-    .filter(({ pontos }) => pontos !== 0)
+    .filter(({ pontos }) => incluirSaldoZero || pontos !== 0)
     .sort((a, b) => a.user.localeCompare(b.user, "pt-BR"));
+}
+
+export function agruparPontuacoesParaExportacao(registros, membros) {
+  return calcularPontuacoesPorMembro(registros, membros);
 }
 
 export function criarTextoExportacaoPontuacoes(pontuacoes) {

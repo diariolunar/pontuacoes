@@ -22,6 +22,14 @@ import {
   normalizarNomeSub
 } from "../core/subs.js";
 
+import {
+  calcularPontuacoesPorMembro
+} from "../core/exportacao-pontuacoes.js";
+
+import {
+  excluirMembro
+} from "./membros.service.js";
+
 const SUPERADMIN_UID = "TYd7SwJ3PeUdxZvdaNLnoxaTjDd2";
 
 function usuarioAtualEhSuperadmin() {
@@ -66,6 +74,44 @@ function calcularTotalGeral(totalAtual, pontosRecebidos) {
   const pontos = Number(pontosRecebidos || 0);
 
   return atual + pontos;
+}
+
+async function excluirCadastrosComSaldoZerado(users) {
+  const membrosPorIdSeguro = new Map();
+
+  for (const user of users) {
+    const userNormalizado = normalizarUser(user);
+    const userIdSeguro = criarIdSeguro(userNormalizado);
+
+    if (userIdSeguro) {
+      membrosPorIdSeguro.set(userIdSeguro, {
+        id: userIdSeguro,
+        user: userNormalizado
+      });
+    }
+  }
+
+  if (membrosPorIdSeguro.size === 0) {
+    return;
+  }
+
+  const snapshot = await getDocs(collection(db, "pontuacaoGeral"));
+  const registros = snapshot.docs.map((documento) => documento.data());
+  const membros = Array.from(membrosPorIdSeguro.values());
+  const pontuacoes = calcularPontuacoesPorMembro(registros, membros, {
+    incluirSaldoZero: true
+  });
+  const saldosPorIdSeguro = new Map(
+    pontuacoes.map(({ user, pontos }) => [criarIdSeguro(user), pontos])
+  );
+
+  for (const membro of membros) {
+    const saldo = saldosPorIdSeguro.get(membro.id);
+
+    if (saldo === 0) {
+      await excluirMembro(membro.id);
+    }
+  }
 }
 
 async function prepararMembroNoBatch(batch, {
@@ -242,6 +288,7 @@ export async function registrarPontuacaoSub({
   }
 
   await batch.commit();
+  await excluirCadastrosComSaldoZerado(membros.map((membro) => membro.user));
 
   return envioRef.id;
 }
@@ -308,6 +355,7 @@ export async function registrarPontuacaoFixa({
   }
 
   await batch.commit();
+  await excluirCadastrosComSaldoZerado(membros.map((membro) => membro.user));
 
   return envioRef.id;
 }
@@ -374,6 +422,7 @@ export async function registrarPontuacaoVariavel({
   }
 
   await batch.commit();
+  await excluirCadastrosComSaldoZerado(membros.map((membro) => membro.user));
 
   return envioRef.id;
 }
@@ -497,6 +546,9 @@ export async function registrarComprasLojaLunar({ semana, compras }) {
   }
 
   await batch.commit();
+  await excluirCadastrosComSaldoZerado(
+    comprasRegistradas.map((compra) => compra.user)
+  );
 
   return comprasRegistradas;
 }
@@ -630,6 +682,9 @@ export async function registrarAjustesManuais({
   }
 
   await batch.commit();
+  await excluirCadastrosComSaldoZerado(
+    resultados.map((resultado) => resultado.user)
+  );
 
   return resultados;
 }
@@ -662,6 +717,7 @@ export async function somarPontuacaoGeral({
   });
 
   await batch.commit();
+  await excluirCadastrosComSaldoZerado([user]);
 }
 
 export async function listarUltimosEnviosSubs() {

@@ -354,6 +354,17 @@ function filtrarPontuacoes() {
     );
   });
 
+  if (filtradas.length === 0 && termoNormalizado) {
+    renderizarPontuacoes([
+      {
+        nome: "User não cadastrado",
+        user: termoNormalizado,
+        totalGeral: 0
+      }
+    ]);
+    return;
+  }
+
   renderizarPontuacoes(filtradas);
 }
 
