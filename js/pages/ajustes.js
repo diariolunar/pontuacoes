@@ -4,6 +4,10 @@ import {
 } from "../services/pontuacoes.service.js";
 
 import {
+  restaurarNomesAlteradosPorAjustes
+} from "../services/membros.service.js";
+
+import {
   configurarBotaoLogout,
   configurarMenuPorPermissao,
   protegerPagina
@@ -41,6 +45,7 @@ const totalAjustesTexto = document.getElementById("totalAjustesTexto");
 const ajustesTabela = document.getElementById("ajustesTabela");
 
 let ajustesPreparados = [];
+let restauracaoNomesExecutada = false;
 
 function normalizarTexto(texto) {
   return String(texto || "")
@@ -435,9 +440,23 @@ async function carregarAjustes() {
   try {
     await configurarMenuPorPermissao();
 
+    const nomesRestaurados = restauracaoNomesExecutada
+      ? 0
+      : await restaurarNomesAlteradosPorAjustes();
+
+    restauracaoNomesExecutada = true;
+
     const ajustes = await listarAjustesManuais(semanaAtual);
 
     renderizarAjustes(ajustes);
+
+    if (nomesRestaurados > 0) {
+      mostrarMensagem(
+        ajusteMessage,
+        `${nomesRestaurados} nome(s) restaurado(s) automaticamente pelo histórico.`,
+        "success"
+      );
+    }
   } catch (erro) {
     console.error(erro);
 

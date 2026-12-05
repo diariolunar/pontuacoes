@@ -57,6 +57,22 @@ function documentoPertenceAoUser(documento, userIdSeguro) {
   return false;
 }
 
+function converterTimestampParaData(valor) {
+  if (!valor) {
+    return null;
+  }
+
+  if (typeof valor.toDate === "function") {
+    return valor.toDate();
+  }
+
+  if (valor.seconds) {
+    return new Date(valor.seconds * 1000);
+  }
+
+  return null;
+}
+
 async function apagarDocumentosDoUser(userIdSeguro) {
   let batch = writeBatch(db);
   let operacoes = 0;
@@ -189,6 +205,100 @@ export async function listarMembros() {
     id: documento.id,
     ...documento.data()
   }));
+}
+
+export async function restaurarNomesAlteradosPorAjustes() {
+  const inicioDoProblema = new Date("2026-12-05T22:48:47.000Z");
+  const [membrosSnapshot, ajustesSnapshot, historicoSnapshot] = await Promise.all([
+    getDocs(collection(db, "membros")),
+    getDocs(collection(db, "ajustesManuais")),
+    getDocs(collection(db, "historicoPontuacoes"))
+  ]);
+  const ultimoAjustePorMembro = new Map();
+
+  for (const documento of ajustesSnapshot.docs) {
+    const dados = documento.data();
+    const data = converterTimestampParaData(dados.criadoEm);
+
+    if (!data || data < inicioDoProblema) {
+      continue;
+    }
+
+    const membroId = criarIdSeguro(dados.user || "");
+    const dataAtual = ultimoAjustePorMembro.get(membroId);
+
+    if (membroId && (!dataAtual || data > dataAtual)) {
+      ultimoAjustePorMembro.set(membroId, data);
+    }
+  }
+
+  const nomeValidoPorMembro = new Map();
+  const nomeAnteriorPorMembro = new Map();
+
+  for (const documento of historicoSnapshot.docs) {
+    const dados = documento.data();
+    const membroId = criarIdSeguro(dados.user || "");
+    const nome = String(dados.nome || "").trim();
+    const data = converterTimestampParaData(dados.criadoEm);
+
+    if (!ultimoAjustePorMembro.has(membroId) || !nome || nome.length <= 1 || !data) {
+      continue;
+    }
+
+    if (data < inicioDoProblema) {
+      const anterior = nomeAnteriorPorMembro.get(membroId);
+
+      if (!anterior || data > anterior.data) {
+        nomeAnteriorPorMembro.set(membroId, { nome, data });
+      }
+    }
+
+    if (dados.categoria === "ajustes") {
+      continue;
+    }
+
+    const atual = nomeValidoPorMembro.get(membroId);
+
+    if (!atual || data > atual.data) {
+      nomeValidoPorMembro.set(membroId, { nome, data });
+    }
+  }
+
+  const batch = writeBatch(db);
+  let nomesRestaurados = 0;
+
+  for (const documento of membrosSnapshot.docs) {
+    const membroId = documento.id;
+    const dados = documento.data();
+    const ultimoAjuste = ultimoAjustePorMembro.get(membroId);
+    const nomeValido = nomeValidoPorMembro.get(membroId) ||
+      nomeAnteriorPorMembro.get(membroId);
+    const atualizadoEm = converterTimestampParaData(dados.atualizadoEm);
+
+    if (!ultimoAjuste || !nomeValido) {
+      continue;
+    }
+
+    if (atualizadoEm && atualizadoEm.getTime() > ultimoAjuste.getTime() + 1000) {
+      continue;
+    }
+
+    if (String(dados.nome || "").trim() === nomeValido.nome) {
+      continue;
+    }
+
+    batch.update(doc(db, "membros", membroId), {
+      nome: nomeValido.nome,
+      atualizadoEm: serverTimestamp()
+    });
+    nomesRestaurados++;
+  }
+
+  if (nomesRestaurados > 0) {
+    await batch.commit();
+  }
+
+  return nomesRestaurados;
 }
 
 export async function buscarMembroPorId(id) {

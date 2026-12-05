@@ -117,7 +117,7 @@ async function excluirCadastrosComSaldoZerado(users) {
 async function prepararMembroNoBatch(batch, {
   nome,
   user,
-  atualizarIdentidade = false
+  atualizarUser = false
 }) {
   const userNormalizado = normalizarUser(user);
   const membroId = criarIdSeguro(userNormalizado);
@@ -126,14 +126,15 @@ async function prepararMembroNoBatch(batch, {
 
   if (!membroSnap.exists()) {
     batch.set(membroRef, {
-      nome: nome.trim(),
+      nome: atualizarUser
+        ? userNormalizado.replace(/^@/, "").trim()
+        : nome.trim(),
       user: userNormalizado,
       criadoEm: serverTimestamp(),
       atualizadoEm: serverTimestamp()
     });
-  } else if (atualizarIdentidade) {
+  } else if (atualizarUser) {
     batch.update(membroRef, {
-      nome: nome.trim(),
       user: userNormalizado,
       atualizadoEm: serverTimestamp()
     });
@@ -164,7 +165,7 @@ async function somarPontuacaoGeralNoBatch(batch, {
   user,
   categoria,
   pontos,
-  atualizarIdentidade = false
+  atualizarUser = false
 }) {
   const userNormalizado = normalizarUser(user);
   const pontuacaoId = `${criarIdSeguro(semana)}_${criarIdSeguro(userNormalizado)}`;
@@ -199,8 +200,7 @@ async function somarPontuacaoGeralNoBatch(batch, {
     atualizadoEm: serverTimestamp()
   };
 
-  if (atualizarIdentidade) {
-    dadosAtualizados.nome = nome;
+  if (atualizarUser) {
     dadosAtualizados.user = userNormalizado;
   }
 
@@ -665,19 +665,21 @@ export async function registrarAjustesManuais({
   }
 
   for (const ajusteAgrupado of ajustesPorMembro.values()) {
+    const nomeSeguro = ajusteAgrupado.user.replace(/^@/, "").trim();
+
     await prepararMembroNoBatch(batch, {
-      nome: ajusteAgrupado.nome,
+      nome: nomeSeguro,
       user: ajusteAgrupado.user,
-      atualizarIdentidade: true
+      atualizarUser: true
     });
 
     await somarPontuacaoGeralNoBatch(batch, {
       semana,
-      nome: ajusteAgrupado.nome,
+      nome: nomeSeguro,
       user: ajusteAgrupado.user,
       categoria: "ajustes",
       pontos: ajusteAgrupado.pontos,
-      atualizarIdentidade: true
+      atualizarUser: true
     });
   }
 
