@@ -116,30 +116,6 @@ function interpretarPontuacaoComSinal(valor) {
   };
 }
 
-function limparNomeAjuste(nome) {
-  return String(nome || "")
-    .normalize("NFKC")
-    .replace(/@\*\s*/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function limparUserAjuste(user) {
-  const texto = String(user || "")
-    .normalize("NFKC")
-    .trim();
-  const usersEncontrados = Array.from(
-    texto.matchAll(/@[\p{L}\p{N}_.]+/gu),
-    (match) => match[0]
-  );
-
-  if (usersEncontrados.length > 0) {
-    return usersEncontrados.at(-1);
-  }
-
-  return texto.replace(/@\*\s*/g, "").trim();
-}
-
 function criarCardAjustePreparado(ajuste, index) {
   return `
     <article class="member-admin-card member-list-card adjustment-card" data-index="${index}">
@@ -224,8 +200,8 @@ function renderizarAjustesPreparados() {
 
 function adicionarAjustePreparado(ajuste) {
   ajustesPreparados.push({
-    nome: limparNomeAjuste(ajuste.nome),
-    user: normalizarUser(limparUserAjuste(ajuste.user)),
+    nome: String(ajuste.nome || "").trim(),
+    user: normalizarUser(ajuste.user || ""),
     tipo: normalizarTipo(ajuste.tipo || "adicionar"),
     pontos: Math.abs(Number(ajuste.pontos || 0)),
     motivo: String(ajuste.motivo || "").trim()
@@ -249,8 +225,8 @@ function lerFormatoRapido(texto) {
       continue;
     }
 
-    const nome = limparNomeAjuste(match[1]);
-    const user = limparUserAjuste(match[2]);
+    const nome = match[1].trim();
+    const user = match[2].trim();
     const pontuacao = interpretarPontuacaoComSinal(match[3]);
 
     if (!pontuacao) {
@@ -295,8 +271,8 @@ function lerFormatoLinhaSimples(texto) {
     partes = partes.map((parte) => parte.trim()).filter(Boolean);
 
     if (partes.length >= 3) {
-      const nome = limparNomeAjuste(partes[0]);
-      const user = limparUserAjuste(partes[1]);
+      const nome = partes[0];
+      const user = partes[1];
 
       const possivelSinal = interpretarPontuacaoComSinal(partes[2]);
 
@@ -315,8 +291,8 @@ function lerFormatoLinhaSimples(texto) {
 
     if (partes.length >= 4) {
       ajustes.push({
-        nome: limparNomeAjuste(partes[0]),
-        user: limparUserAjuste(partes[1]),
+        nome: partes[0],
+        user: partes[1],
         tipo: normalizarTipo(partes[2]),
         pontos: Math.abs(Number(partes[3] || 0)),
         motivo: partes.slice(4).join(" - ")

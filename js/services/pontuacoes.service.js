@@ -68,7 +68,11 @@ function calcularTotalGeral(totalAtual, pontosRecebidos) {
   return atual + pontos;
 }
 
-async function prepararMembroNoBatch(batch, { nome, user }) {
+async function prepararMembroNoBatch(batch, {
+  nome,
+  user,
+  atualizarIdentidade = false
+}) {
   const userNormalizado = normalizarUser(user);
   const membroId = criarIdSeguro(userNormalizado);
   const membroRef = doc(db, "membros", membroId);
@@ -79,6 +83,12 @@ async function prepararMembroNoBatch(batch, { nome, user }) {
       nome: nome.trim(),
       user: userNormalizado,
       criadoEm: serverTimestamp(),
+      atualizadoEm: serverTimestamp()
+    });
+  } else if (atualizarIdentidade) {
+    batch.update(membroRef, {
+      nome: nome.trim(),
+      user: userNormalizado,
       atualizadoEm: serverTimestamp()
     });
   }
@@ -107,7 +117,8 @@ async function somarPontuacaoGeralNoBatch(batch, {
   nome,
   user,
   categoria,
-  pontos
+  pontos,
+  atualizarIdentidade = false
 }) {
   const userNormalizado = normalizarUser(user);
   const pontuacaoId = `${criarIdSeguro(semana)}_${criarIdSeguro(userNormalizado)}`;
@@ -136,11 +147,18 @@ async function somarPontuacaoGeralNoBatch(batch, {
   const totalAtual = Number(dadosAtuais.totalGeral || 0);
   const totalGeralAtualizado = calcularTotalGeral(totalAtual, pontosNumericos);
 
-  batch.update(pontuacaoRef, {
+  const dadosAtualizados = {
     [campoCategoria]: increment(pontosNumericos),
     totalGeral: totalGeralAtualizado,
     atualizadoEm: serverTimestamp()
-  });
+  };
+
+  if (atualizarIdentidade) {
+    dadosAtualizados.nome = nome;
+    dadosAtualizados.user = userNormalizado;
+  }
+
+  batch.update(pontuacaoRef, dadosAtualizados);
 }
 
 function adicionarHistoricoNoBatch(batch, {
@@ -542,12 +560,10 @@ export async function registrarAjustesManuais({
   const batch = writeBatch(db);
   const resultados = [];
   const metadadosCriador = obterMetadadosCriador();
+  const ajustesPorMembro = new Map();
 
   for (const ajuste of ajustes) {
-    const userNormalizado = await prepararMembroNoBatch(batch, {
-      nome: ajuste.nome,
-      user: ajuste.user
-    });
+    const userNormalizado = normalizarUser(ajuste.user);
 
     const pontosBase = Math.abs(Number(ajuste.pontos || 0));
     const pontosFinais = ajuste.tipo === "remover" ? pontosBase * -1 : pontosBase;
@@ -565,13 +581,17 @@ export async function registrarAjustesManuais({
       ...metadadosCriador
     });
 
-    await somarPontuacaoGeralNoBatch(batch, {
-      semana,
+    const membroId = criarIdSeguro(userNormalizado);
+    const ajusteAgrupado = ajustesPorMembro.get(membroId) || {
       nome: ajuste.nome,
       user: userNormalizado,
-      categoria: "ajustes",
-      pontos: pontosFinais
-    });
+      pontos: 0
+    };
+
+    ajusteAgrupado.nome = ajuste.nome;
+    ajusteAgrupado.user = userNormalizado;
+    ajusteAgrupado.pontos += pontosFinais;
+    ajustesPorMembro.set(membroId, ajusteAgrupado);
 
     adicionarHistoricoNoBatch(batch, {
       semana,
@@ -589,6 +609,23 @@ export async function registrarAjustesManuais({
       tipo: ajuste.tipo,
       pontos: pontosFinais,
       motivo
+    });
+  }
+
+  for (const ajusteAgrupado of ajustesPorMembro.values()) {
+    await prepararMembroNoBatch(batch, {
+      nome: ajusteAgrupado.nome,
+      user: ajusteAgrupado.user,
+      atualizarIdentidade: true
+    });
+
+    await somarPontuacaoGeralNoBatch(batch, {
+      semana,
+      nome: ajusteAgrupado.nome,
+      user: ajusteAgrupado.user,
+      categoria: "ajustes",
+      pontos: ajusteAgrupado.pontos,
+      atualizarIdentidade: true
     });
   }
 
