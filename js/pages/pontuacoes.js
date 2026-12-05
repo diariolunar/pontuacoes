@@ -357,7 +357,7 @@ function filtrarPontuacoes() {
   if (filtradas.length === 0 && termoNormalizado) {
     renderizarPontuacoes([
       {
-        nome: "User não cadastrado",
+        nome: termoNormalizado.replace(/^@/, ""),
         user: termoNormalizado,
         totalGeral: 0
       }
