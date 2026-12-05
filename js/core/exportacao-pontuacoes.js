@@ -1,4 +1,5 @@
 import {
+  criarIdSeguro,
   normalizarUser
 } from "./utils.js";
 
@@ -43,24 +44,38 @@ function obterTotalRegistro(registro) {
   return arredondarPontos(totalCategorias);
 }
 
-export function agruparPontuacoesParaExportacao(registros) {
-  const totaisPorUser = new Map();
+export function agruparPontuacoesParaExportacao(registros, membros) {
+  const membrosPorIdSeguro = new Map();
+  const totaisPorIdSeguro = new Map();
+
+  for (const membro of membros) {
+    const user = normalizarUser(membro.user || "");
+    const userIdSeguro = criarIdSeguro(user);
+
+    if (userIdSeguro) {
+      membrosPorIdSeguro.set(userIdSeguro, user);
+    }
+  }
 
   for (const registro of registros) {
-    const user = normalizarUser(registro.user || "");
+    const userIdSeguro = criarIdSeguro(registro.user || "");
+    const userAtual = membrosPorIdSeguro.get(userIdSeguro);
 
-    if (!user) {
+    if (!userAtual) {
       continue;
     }
 
-    const totalAtual = totaisPorUser.get(user) || 0;
+    const totalAtual = totaisPorIdSeguro.get(userIdSeguro)?.pontos || 0;
     const novoTotal = totalAtual + obterTotalRegistro(registro);
 
-    totaisPorUser.set(user, arredondarPontos(novoTotal));
+    totaisPorIdSeguro.set(userIdSeguro, {
+      user: userAtual,
+      pontos: arredondarPontos(novoTotal)
+    });
   }
 
-  return Array.from(totaisPorUser.entries())
-    .map(([user, pontos]) => ({ user, pontos }))
+  return Array.from(totaisPorIdSeguro.values())
+    .filter(({ pontos }) => pontos !== 0)
     .sort((a, b) => a.user.localeCompare(b.user, "pt-BR"));
 }
 

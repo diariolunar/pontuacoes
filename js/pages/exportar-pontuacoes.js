@@ -17,6 +17,10 @@ import {
   listarPontuacaoGeral
 } from "../services/pontuacoes.service.js";
 
+import {
+  listarMembros
+} from "../services/membros.service.js";
+
 const exportarPontuacoesBtn = document.getElementById("exportarPontuacoesBtn");
 const totalUsuariosExportacao = document.getElementById("totalUsuariosExportacao");
 const exportacaoMessage = document.getElementById("exportacaoMessage");
@@ -71,9 +75,12 @@ async function carregarPontuacoesParaExportacao() {
 
     await configurarMenuPorPermissao();
 
-    const registros = await listarPontuacaoGeral();
+    const [registros, membros] = await Promise.all([
+      listarPontuacaoGeral(),
+      listarMembros()
+    ]);
 
-    pontuacoesParaExportacao = agruparPontuacoesParaExportacao(registros);
+    pontuacoesParaExportacao = agruparPontuacoesParaExportacao(registros, membros);
     totalUsuariosExportacao.textContent =
       `Usuários encontrados: ${pontuacoesParaExportacao.length}`;
 
