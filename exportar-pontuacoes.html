@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>Exportar Pontuações | Central Lunar</title>
+
+  <link rel="icon" type="image/png" href="./assets/logo-lunar.png" />
+  <link rel="apple-touch-icon" href="./assets/logo-lunar.png" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="header"></div>
+
+  <main class="dashboard-layout">
+    <div id="sidebar"></div>
+
+    <section class="dashboard-content">
+      <div class="page-title">
+        <span class="tag">Superadmin</span>
+
+        <h1>Exportar Pontuações</h1>
+
+        <p>
+          Gere um arquivo TXT com a pontuação geral acumulada de todos os usuários.
+          Cada linha será exportada no formato <strong>@user, pontos</strong>.
+        </p>
+      </div>
+
+      <div class="summary-line">
+        <span id="totalUsuariosExportacao">Usuários encontrados: 0</span>
+        <span>Acesso permitido apenas para superadmin</span>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Arquivo de pontuações</h2>
+        </div>
+
+        <p>
+          O arquivo considera todas as semanas e soma as pontuações por usuário.
+        </p>
+
+        <button type="button" id="exportarPontuacoesBtn" class="btn primary">
+          Exportar TXT
+        </button>
+      </div>
+
+      <p id="exportacaoMessage" class="message"></p>
+    </section>
+  </main>
+
+  <div id="footer"></div>
+
+  <script type="module" src="./js/core/components.js"></script>
+  <script type="module" src="./js/pages/exportar-pontuacoes.js"></script>
+</body>
+</html>
