@@ -17,11 +17,11 @@ export const SUBS_OFICIAIS = [
   },
   {
     codigo: "A-3",
-    nome: "A-3 Entre Nós",
-    titulo: "A-3 - Entre Nós",
+    nome: "A-3 Safadinhos Coloridos",
+    titulo: "A-3 - Safadinhos Coloridos",
     desativado: false,
-    chaves: ["entre nos", "entre nós"],
-    aliases: []
+    chaves: ["safadinhos coloridos", "entre nos", "entre nós"],
+    aliases: ["A-3 Entre Nós"]
   },
   {
     codigo: "A-4",
@@ -144,19 +144,11 @@ export const SUBS_OFICIAIS = [
   },
   {
     codigo: "A-18",
-    nome: "A-18 Horizonte Astral",
-    titulo: "A-18 - Horizonte Astral",
-    desativado: false,
-    chaves: ["horizonte astral"],
-    aliases: []
-  },
-  {
-    codigo: "A-19",
-    nome: "A-19 Luar Sereno",
-    titulo: "A-19 - Luar Sereno",
+    nome: "A-18 Luar Sereno",
+    titulo: "A-18 - Luar Sereno",
     desativado: false,
     chaves: ["luar sereno"],
-    aliases: []
+    aliases: ["A-19 Luar Sereno"]
   },
   {
     codigo: "ESPECIAL",

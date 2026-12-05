@@ -55,7 +55,14 @@ function extrairValor(linha) {
 
   if (partes.length < 2) return "";
 
-  return partes.slice(1).join(":").trim();
+  return partes
+    .slice(1)
+    .join(":")
+    .normalize("NFKC")
+    .replace(/&#x20;|&nbsp;/gi, " ")
+    .replace(/[\\*`]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function linhaTemCampo(linha, campo) {
@@ -71,6 +78,39 @@ function linhaTemAlgumCampo(linha, campos) {
 
 function linhaTemCampoNome(linha) {
   return linhaTemAlgumCampo(linha, ["nome", "autor", "autora"]);
+}
+
+function extrairNomeDeLinhaLivre(linha) {
+  return String(linha || "")
+    .normalize("NFKC")
+    .replace(/&#x20;|&nbsp;/gi, " ")
+    .replace(/[\\*`]+/g, " ")
+    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function linhaPodeSerNomeLivre(linha) {
+  const texto = extrairNomeDeLinhaLivre(linha);
+
+  if (!texto || !/[\p{L}\p{N}]/u.test(texto)) {
+    return false;
+  }
+
+  return !linhaTemAlgumCampo(linha, [
+    "nome",
+    "autor",
+    "autora",
+    "user",
+    "semana",
+    "semanas",
+    "dia",
+    "pontos",
+    "feedback",
+    "fedbeeck",
+    "leitura lunar",
+    "obra"
+  ]);
 }
 
 function linhaEhFinalDeFicha(linha) {
@@ -250,6 +290,7 @@ function separarBlocosDeMembros(texto) {
   const linhas = texto.split(/\r?\n/);
   const blocos = [];
   let blocoAtual = [];
+  let ultimaLinhaLivre = "";
 
   for (const linhaOriginal of linhas) {
     if (linhaEhFinalDeFicha(linhaOriginal)) {
@@ -258,10 +299,12 @@ function separarBlocosDeMembros(texto) {
       }
 
       blocoAtual = [];
+      ultimaLinhaLivre = "";
       continue;
     }
 
     const ehLinhaDeNome = linhaTemCampoNome(linhaOriginal);
+    const ehLinhaDeUser = linhaTemCampo(linhaOriginal, "user");
 
     if (ehLinhaDeNome) {
       if (blocoAtual.length > 0) {
@@ -269,11 +312,33 @@ function separarBlocosDeMembros(texto) {
       }
 
       blocoAtual = [linhaOriginal];
+      ultimaLinhaLivre = "";
+      continue;
+    }
+
+    if (ehLinhaDeUser) {
+      const blocoJaTemUser = blocoAtual.some((linha) => linhaTemCampo(linha, "user"));
+
+      if (blocoJaTemUser) {
+        blocos.push(blocoAtual.join("\n"));
+        blocoAtual = [];
+      }
+
+      if (blocoAtual.length === 0 && ultimaLinhaLivre) {
+        blocoAtual.push(`Nome: ${extrairNomeDeLinhaLivre(ultimaLinhaLivre)}`);
+      }
+
+      blocoAtual.push(linhaOriginal);
+      ultimaLinhaLivre = "";
       continue;
     }
 
     if (blocoAtual.length > 0) {
       blocoAtual.push(linhaOriginal);
+    }
+
+    if (linhaPodeSerNomeLivre(linhaOriginal)) {
+      ultimaLinhaLivre = linhaOriginal;
     }
   }
 
