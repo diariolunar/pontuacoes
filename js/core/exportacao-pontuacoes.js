@@ -28,22 +28,6 @@ function arredondarPontos(valor) {
   return Math.round((obterNumero(valor) + Number.EPSILON) * 100) / 100;
 }
 
-function obterTotalRegistro(registro) {
-  const temCategoriaRegistrada = CAMPOS_CATEGORIAS.some((campo) => {
-    return obterNumero(registro[campo]) !== 0;
-  });
-
-  if (!temCategoriaRegistrada) {
-    return arredondarPontos(registro.totalGeral);
-  }
-
-  const totalCategorias = CAMPOS_CATEGORIAS.reduce((total, campo) => {
-    return total + obterNumero(registro[campo]);
-  }, 0);
-
-  return arredondarPontos(totalCategorias);
-}
-
 export function agruparPontuacoesParaExportacao(registros, membros) {
   const membrosPorIdSeguro = new Map();
   const totaisPorIdSeguro = new Map();
@@ -65,16 +49,43 @@ export function agruparPontuacoesParaExportacao(registros, membros) {
       continue;
     }
 
-    const totalAtual = totaisPorIdSeguro.get(userIdSeguro)?.pontos || 0;
-    const novoTotal = totalAtual + obterTotalRegistro(registro);
+    if (!totaisPorIdSeguro.has(userIdSeguro)) {
+      totaisPorIdSeguro.set(userIdSeguro, {
+        user: userAtual,
+        totalGeral: 0,
+        categorias: Object.fromEntries(
+          CAMPOS_CATEGORIAS.map((campo) => [campo, 0])
+        )
+      });
+    }
 
-    totaisPorIdSeguro.set(userIdSeguro, {
-      user: userAtual,
-      pontos: arredondarPontos(novoTotal)
-    });
+    const total = totaisPorIdSeguro.get(userIdSeguro);
+
+    total.user = userAtual;
+    total.totalGeral = arredondarPontos(
+      total.totalGeral + obterNumero(registro.totalGeral)
+    );
+
+    for (const campo of CAMPOS_CATEGORIAS) {
+      total.categorias[campo] = arredondarPontos(
+        total.categorias[campo] + obterNumero(registro[campo])
+      );
+    }
   }
 
   return Array.from(totaisPorIdSeguro.values())
+    .map((total) => {
+      const valoresCategorias = Object.values(total.categorias);
+      const temCategoriaRegistrada = valoresCategorias.some((valor) => valor !== 0);
+      const pontosCategorias = valoresCategorias.reduce((soma, valor) => soma + valor, 0);
+
+      return {
+        user: total.user,
+        pontos: arredondarPontos(
+          temCategoriaRegistrada ? pontosCategorias : total.totalGeral
+        )
+      };
+    })
     .filter(({ pontos }) => pontos !== 0)
     .sort((a, b) => a.user.localeCompare(b.user, "pt-BR"));
 }
