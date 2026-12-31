@@ -28,6 +28,7 @@ export function iniciarEnvioCategoriaVariavel({
   descricaoLabel = "Motivo/atividade",
   submitText = "Enviar pontuação",
   lerLista,
+  mensagemListaInvalida = "Não consegui encontrar membros. Use: Nome - User - Pontos - Motivo/atividade",
   exigirLogin = false
 }) {
   if (exigirLogin) {
@@ -301,9 +302,9 @@ export function iniciarEnvioCategoriaVariavel({
     return Array.from(mapa.values());
   }
 
-  function lerListaCompleta(texto) {
+  async function lerListaCompleta(texto) {
     if (typeof lerLista === "function") {
-      return removerDuplicadosSomando(lerLista(texto));
+      return removerDuplicadosSomando(await lerLista(texto));
     }
 
     const porBloco = lerFormatoBloco(texto);
@@ -319,7 +320,7 @@ export function iniciarEnvioCategoriaVariavel({
     criarLinhaMembro();
   });
 
-  lerListaBtn.addEventListener("click", () => {
+  lerListaBtn.addEventListener("click", async () => {
     const texto = listaTexto.value.trim();
 
     if (!texto) {
@@ -332,12 +333,27 @@ export function iniciarEnvioCategoriaVariavel({
       return;
     }
 
-    const membros = lerListaCompleta(texto);
+    if (submitBtn.disabled) return;
+
+    let membros;
+    lerListaBtn.disabled = true;
+    submitBtn.disabled = true;
+
+    try {
+      membros = await lerListaCompleta(texto);
+    } catch (erro) {
+      console.error(erro);
+      mostrarMensagem(message, "Erro ao ler a lista. Tente novamente.", "error");
+      return;
+    } finally {
+      lerListaBtn.disabled = false;
+      submitBtn.disabled = false;
+    }
 
     if (membros.length === 0) {
       mostrarMensagem(
         message,
-        "Não consegui encontrar membros. Use: Nome - User - Pontos - Motivo/atividade",
+        mensagemListaInvalida,
         "error"
       );
 
@@ -352,13 +368,17 @@ export function iniciarEnvioCategoriaVariavel({
 
     mostrarMensagem(
       message,
-      `${membros.length} membro(s) encontrado(s). Confira os dados antes de enviar.`,
+      membros.some((membro) => !membro.nome)
+        ? "Preencha o nome dos usuários que ainda não estão no cadastro antes de enviar."
+        : `${membros.length} membro(s) encontrado(s). Confira os dados antes de enviar.`,
       "success"
     );
   });
 
   form.addEventListener("submit", async (evento) => {
     evento.preventDefault();
+
+    if (submitBtn.disabled) return;
 
     const membros = coletarMembros();
     const semana = gerarSemanaAtual();

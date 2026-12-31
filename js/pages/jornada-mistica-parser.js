@@ -82,10 +82,27 @@ export function lerListaJornadaMistica(texto) {
 
     if (/^pontos?\s*\.?\s*:/.test(linha)) {
       atual.pontos = Math.abs(converterPontuacao(extrairValor(linhaOriginal)));
+      continue;
+    }
+
+    const formatoCurto = linhaOriginal.trim().match(
+      /^(@?[\p{L}\p{N}_.-]+)\s+[-–—]\s+(.+?)\s+[-–—]\s+([+]?\d+(?:[.,]\d+)?)\s*\\?$/u
+    );
+
+    if (formatoCurto) {
+      fecharMembro();
+      const [, user, descricao, pontos] = formatoCurto;
+
+      membros.push({
+        nome: "",
+        user: normalizarUser(user),
+        pontos: converterPontuacao(pontos),
+        descricao: descricao.trim()
+      });
     }
   }
 
   fecharMembro();
 
-  return membros.filter((membro) => membro.pontos > 0);
+  return membros.filter((membro) => membro.user && membro.pontos > 0);
 }
